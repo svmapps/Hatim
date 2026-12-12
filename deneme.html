@@ -1,0 +1,45 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hatim deneme: cihazda dinleme</title>
+<style>:root{--bg:#f3f7f6;--fg:#12312e;--dim:#7b918d;color-scheme:light}@media(prefers-color-scheme:dark){:root{--bg:#081a19;--fg:#e4efec;--dim:#6f8985;color-scheme:dark}}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+#text{direction:rtl;font:30px/2.4 serif}.r{color:var(--dim)}.c{background:#f2c14e;color:#12312e;border-radius:6px}span{cursor:pointer}
+button{font:inherit;width:100%;padding:14px;margin:6px 0;border-radius:8px;border:1px solid var(--dim);background:var(--bg);color:var(--fg)}
+#heard{direction:rtl;color:var(--dim);min-height:28px}#info{color:var(--dim);font-size:14px}</style></head><body>
+<p id="msg">Sadece Fatiha. İlk açılışta yaklaşık 46 MB model iner, Wi-Fi önerilir.</p><div id="text"></div><div id="heard"></div><div id="info"></div>
+<button id="go">Başlat</button><button id="reset">Başa dön</button>
+<script type="module">
+function norm(s){return s.replace(/و\u0670/g,'ا').replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u08D3-\u08FF]/g,'').replace(/ؤ/g,'و').replace(/[ئى]/g,'ي').replace(/ة/g,'ه').replace(/[اأإآٱء]/g,'').replace(/[^\u0620-\u064A]/g,'')}
+function same(a,b){if(a===b)return true;const n=Math.max(a.length,b.length);if(n<3||Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1}
+/* W: kelime listesi, p: sıradaki kelime, t: duyulan kelimeler. Eşleşen son kelimenin sırasını ya da -1 döner */
+function find(W,p,t){let best=null;const tails=[t.slice(-6)];if(t.length>1)tails.push(t.slice(-7,-1));
+for(const q of tails)for(let e=Math.max(0,p-15);e<Math.min(W.length,p+20);e++){let j=e,s=0,end=false;
+for(let k=q.length-1;k>=0&&j>=0;k--){let hit=-1,two=false;for(let x=j;x>j-3&&x>=0;x--){if(same(q[k],W[x])){hit=x;break}if(k>0&&same(q[k-1]+q[k],W[x])){hit=x;two=true;break}}
+if(hit>=0){if(k===q.length-1)end=hit===e;s++;j=hit-1;if(two)k--}}
+if(!end)continue;const jump=e-p;if(!(s>=3||(s===2&&jump<=5&&jump>=-15)||(s===1&&(jump===0||jump===-1))))continue;
+const dist=jump>=0?jump:-jump-0.5;if(!best||s>best.s||(s===best.s&&dist<best.dist))best={e,s,dist}}
+return best?best.e:-1}
+
+const O=["بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ","ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ","ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ","مَٰلِكِ يَوۡمِ ٱلدِّينِ","إِيَّاكَ نَعۡبُدُ وَإِيَّاكَ نَسۡتَعِينُ","ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ","صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ"].join(' ').split(' ').filter(o=>norm(o)),W=O.map(norm),$=id=>document.getElementById(id);
+let p=0,asr,on=false,ctx,stream,lock,buf=new Float32Array(0),fresh=0;
+const spans=O.map((o,i)=>{const s=document.createElement('span');s.textContent=o;s.onclick=()=>{p=i;buf=new Float32Array(0);paint()};$('text').append(s,' ');return s});
+function paint(){spans.forEach((s,i)=>s.className=i<p?'r':i===p?'c':'')}
+$('reset').onclick=()=>{p=0;buf=new Float32Array(0);paint()};
+function loud(a){let m=0;for(let i=0;i+1600<=a.length;i+=1600){let s=0;for(let k=i;k<i+1600;k++)s+=a[k]*a[k];m=Math.max(m,Math.sqrt(s/1600))}return m}
+async function loop(){while(on){
+if(fresh<12000||loud(buf.slice(-fresh))<0.01){await new Promise(r=>setTimeout(r,250));continue}
+fresh=0;const t0=performance.now(),a=buf.slice();
+try{const x=(await asr(a,{max_new_tokens:64})).text.trim();if(!on)break;$('heard').textContent=x;
+const t=x.split(/\s+/).map(norm).filter(Boolean);const f=t.length?find(W,p,t):-1;if(f>=p){p=f+1;paint()}
+$('info').textContent=(a.length/16000).toFixed(1)+' sn ses '+((performance.now()-t0)/1000).toFixed(1)+' sn’de çözüldü'}
+catch(e){$('msg').textContent='Çözme hatası: '+e.message;stop()}}}
+function stop(){on=false;stream?.getTracks().forEach(t=>t.stop());ctx?.close();ctx=null;lock?.release().catch(()=>{});$('go').textContent='Başlat'}
+$('go').onclick=async()=>{if(on){stop();return}$('go').disabled=true;
+try{if(!asr){const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');const got={};
+asr=await pipeline('automatic-speech-recognition','tifa613/itqan-whisper-tiny-ar-quran-onnx',{dtype:{encoder_model:'q8',decoder_model_merged:'q8'},device:'wasm',progress_callback:d=>{if(d.status==='progress'){got[d.file]=d.loaded;$('msg').textContent='Model iniyor: '+(Object.values(got).reduce((a,b)=>a+b,0)/1e6).toFixed(0)+' MB'}}})}
+stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new AudioContext({sampleRate:16000});
+const node=ctx.createScriptProcessor(4096,1,1);node.onaudioprocess=e=>{const c=e.inputBuffer.getChannelData(0),n=new Float32Array(Math.min(buf.length+c.length,96000)),keep=n.length-c.length;n.set(buf.subarray(buf.length-keep));n.set(c,keep);buf=n;fresh=Math.min(fresh+c.length,96000)};
+ctx.createMediaStreamSource(stream).connect(node);node.connect(ctx.destination);
+buf=new Float32Array(0);fresh=0;on=true;$('go').textContent='Durdur';$('msg').textContent='Dinliyorum. Fatiha’yı okuyun.';navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{});loop()}
+catch(e){$('msg').textContent='Başlatılamadı: '+e.message;stop()}
+$('go').disabled=false};
+paint();
+</script></body></html>
