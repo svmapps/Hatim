@@ -15,8 +15,9 @@ input{width:72px}#stat{font-size:13px;color:var(--dim);margin-top:6px}
 #heard{direction:rtl;height:26px;overflow:hidden;white-space:nowrap;color:var(--dim)}#msg{font-size:14px;margin:4px 0 8px}
 .bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mark)}
 #page{position:fixed;inset:0;overflow:auto;background:var(--bg);z-index:3;padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}#page div{max-width:640px;margin:auto}#page b{font-size:42px;display:block}#page td{padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}#page table{width:100%;border-collapse:collapse}
+.tabs{margin-bottom:8px}.tabs button{flex:1}.tabs .on{background:var(--on);color:var(--bg)}#text{padding-top:180px}[hidden]{display:none!important}
 </style></head><body>
-<header><div class="row"><select id="sure" aria-label="Sure"></select><input id="ayet" type="number" min="1" placeholder="Ayet" aria-label="Ayet"><button id="git">Git</button><button id="info">Bilgi</button></div><div class="bar"><i id="fill"></i></div><div id="stat"></div></header>
+<header><div class="row tabs"><button id="mh">Hatim</button><button id="mn">Normal okuma</button></div><div class="row"><select id="sure" aria-label="Sure"></select><input id="ayet" type="number" min="1" placeholder="Ayet" aria-label="Ayet"><button id="git">Git</button><button id="info">Bilgi</button></div><div class="bar"><i id="fill"></i></div><div id="stat"></div></header>
 <main id="text"></main>
 <section id="page" hidden><div><button id="close">Okumaya dön</button><section id="sum"></section></div></section>
 <footer><div id="heard"></div><div id="msg">Başlat'a basıp okuyun. Yerinizi düzeltmek için kelimeye dokunun.</div><button id="go">Dinlemeyi başlat</button></footer>
@@ -39,43 +40,49 @@ const W=[],M=[],start=[];
 Q.forEach((s,si)=>{start[si]=W.length;s[1].forEach((v,ai)=>v.split(' ').forEach(o=>{const n=norm(o);if(n){W.push(n);M.push([si,ai,o])}}))});
 const $=id=>document.getElementById(id),KEY='hatim-v1';
 let S={p:0,day:'',n:0};try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-S.p=Math.min(Math.max(S.p|0,0),W.length);
+const clamp=x=>Math.min(Math.max(x|0,0),W.length);S.p=clamp(S.p);S.np=clamp(S.np);S.mode=S.mode==='n'?'n':'h';
+const k=()=>S.mode==='n'?'np':'p';
+const AY=[],END=[];Q.forEach((s,si)=>s[1].forEach((v,ai)=>AY.push([si,ai])));
+M.forEach((m,i)=>{if(!M[i+1]||M[i+1][0]!==m[0]||M[i+1][1]!==m[1])END.push(i)});
 let shown=-1,spans={},on=false,rec,lock,miss=0;
 Q.forEach((s,i)=>$('sure').add(new Option((i+1)+'. '+s[0],i)));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('msg').textContent='Kayıt yapılamadı, tarayıcı izin vermiyor.'}}
 const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-S.log=S.log||{};
-if(S.n&&S.day){const d=new Date(),k=S.day===d.toLocaleDateString('tr')?day():S.day.split('.').reverse().join('-');S.log[k]={n:S.n,r:[]};S.n=0}
-function record(a,b){const g=S.log[day()]||(S.log[day()]={n:0,r:[]});g.n+=b-a;const l=g.r[g.r.length-1];if(l&&l[1]===a)l[1]=b;else g.r.push([a,b])}
-const where=i=>Q[M[i][0]][0]+' '+(M[i][1]+1);
+S.act=S.act||{};
+const slot=d=>S.act[d]||(S.act[d]={h:[],n:[]});
+function record(a,b,m=S.mode,d=day()){const l=slot(d)[m];for(let y=0;y<END.length;y++)if(END[y]>=a&&END[y]<b&&!l.includes(y))l.push(y)}
+if(S.log){for(const d in S.log)for(const r of S.log[d].r)record(r[0],r[1],'h',d);delete S.log;delete S.n}
 const num=x=>x.toLocaleString('tr');
-function summary(){const p=S.p,T=W.length,total=Q.reduce((n,s)=>n+s[1].length,0),c=Math.min(p,T-1);
-let done=0;for(let s=0;s<M[c][0];s++)done+=Q[s][1].length;done+=M[c][1];if(p>=T)done=total;
-const days=Object.keys(S.log).sort().reverse(),sum=days.reduce((n,k)=>n+S.log[k].n,0),avg=days.length?Math.round(sum/days.length):0,pc=(100*p/T).toFixed(2).replace('.',',');
-let x='<b>%'+pc+'</b><div class="bar"><i style="width:'+100*p/T+'%"></i></div><p>'+(p>=T?'Hatim tamamlandı.':'Kaldığın yer: '+where(c)+'. ayet')+'</p><table><tr><td></td><td>Okunan</td><td>Kalan</td></tr>';
-for(const [t,a,b] of [['Sure',p>=T?114:M[c][0],114],['Ayet',done,total],['Kelime',p,T]])x+='<tr><td>'+t+'</td><td>'+num(a)+'</td><td>'+num(b-a)+'</td></tr>';
-x+='</table><p>Okunan ve kalan, baştan kaldığın yere göre hesaplanır.</p>';
-if(avg&&p<T)x+='<p>Okuduğun günlerde ortalama '+num(avg)+' kelime. Her gün bu kadar okursan hatim yaklaşık '+Math.ceil((T-p)/avg)+' günde biter.</p>';
-x+='<h3>Gün gün okunanlar</h3>';
-if(!days.length)x+='<p>Henüz kayıt yok. Dinleme açıkken okudukça burada görünür.</p>';
-else{x+='<table>';for(const k of days){const g=S.log[k];x+='<tr><td>'+k.split('-').reverse().join('.')+'</td><td>'+(g.r.map(r=>where(r[0])+' → '+where(r[1]-1)).join('<br>')||'Ayrıntı yok')+'</td><td>'+num(g.n)+' kelime</td></tr>'}x+='</table>'}
-$('sum').innerHTML=x}
+function list(ids){const by={};for(const y of [...ids].sort((a,b)=>a-b))(by[AY[y][0]]||(by[AY[y][0]]=[])).push(AY[y][1]+1);
+const rows=Object.keys(by).map(s=>{const v=by[s],r=[];for(let i=0;i<v.length;i++){let j=i;while(v[j+1]===v[j]+1)j++;r.push(j>i?v[i]+'–'+v[j]:v[i]);i=j}return '<tr><td>'+Q[s][0]+'</td><td>'+v.length+' ayet ('+r.join(', ')+')</td></tr>'});
+return '<p>'+rows.length+' sureden '+num(ids.length)+' ayet okundu.</p><table>'+rows.join('')+'</table>'}
+function summary(){const p=S.p,T=W.length,c=Math.min(p,T-1),total=AY.length,done=END.filter(e=>e<p).length,pc=(100*p/T).toFixed(2).replace('.',',');
+const days=Object.keys(S.act).filter(d=>S.act[d].h.length||S.act[d].n.length).sort().reverse(),hd=days.filter(d=>S.act[d].h.length),avg=hd.length?Math.round(hd.reduce((n,d)=>n+S.act[d].h.length,0)/hd.length):0;
+let x='<h2>Hatim</h2><b>%'+pc+'</b><div class="bar"><i style="width:'+100*p/T+'%"></i></div><p>'+(p>=T?'Hatim tamamlandı.':'Kaldığın yer: '+Q[M[c][0]][0]+' '+(M[c][1]+1)+'. ayet')+'</p><p>Okunan: '+(p>=T?114:M[c][0])+' sure, '+num(done)+' ayet<br>Kalan: '+(p>=T?0:114-M[c][0])+' sure, '+num(total-done)+' ayet</p>';
+if(avg&&p<T)x+='<p>Bu hızla hatim yaklaşık '+Math.ceil((total-done)/avg)+' günde biter.</p>';
+x+='<h2>Kuran aktivitesi</h2>';if(!days.length)x+='<p>Henüz kayıt yok. Dinleme açıkken okudukça burada görünür.</p>';
+for(const d of days){x+='<h3>'+d.split('-').reverse().join('.')+'</h3>';for(const [m,t] of [['h','Hatim'],['n','Normal okuma']])if(S.act[d][m].length)x+='<h4>'+t+'</h4>'+list(S.act[d][m])}
+$('sum').innerHTML=x+'<button id="zero">Hatmi baştan başlat</button>';
+$('zero').onclick=()=>{if(confirm('Hatim yeri başa dönsün mü? Okuma kayıtların silinmez.')){S.p=0;save();paint(true);summary()}}}
 function render(si){shown=si;spans={};const t=$('text');t.textContent='';let i=start[si],last=0;
 for(;i<W.length&&M[i][0]===si;i++){const sp=document.createElement('span');sp.className='w';sp.textContent=M[i][2];sp.dataset.i=i;spans[i]=sp;t.append(sp,' ');
 if(!M[i+1]||M[i+1][1]!==M[i][1]||M[i+1][0]!==si){const n=document.createElement('span');n.className='n';n.textContent='﴿'+(M[i][1]+1).toLocaleString('ar-EG')+'﴾';t.append(n,' ')}}}
-function paint(scroll){const c=Math.min(S.p,W.length-1),si=M[c][0];if(si!==shown){render(si);$('sure').value=si;scrollTo(0,0)}
-for(const i in spans)spans[i].className='w'+(+i<S.p?' r':+i===S.p?' c':'');
+function paint(scroll){const c=Math.min(S[k()],W.length-1),si=M[c][0];if(si!==shown){render(si);$('sure').value=si;scrollTo(0,0)}
+for(const i in spans)spans[i].className='w'+(+i<S[k()]?' r':+i===S[k()]?' c':'');
 if(scroll&&spans[c])spans[c].scrollIntoView({block:'center'});
-$('stat').textContent=Q[si][0]+' '+(M[c][1]+1)+'. ayet · Hatim %'+(100*S.p/W.length).toFixed(2).replace('.',',')+' · Bugün '+num(S.log[day()]?.n||0)+' kelime';$('fill').style.width=100*S.p/W.length+'%'}
+const hm=S.mode==='h';$('mh').className=hm?'on':'';$('mn').className=hm?'':'on';document.querySelector('.bar').hidden=!hm;
+$('stat').textContent=Q[si][0]+' '+(M[c][1]+1)+'. ayet'+(hm?' · Hatim %'+(100*S.p/W.length).toFixed(2).replace('.',','):'');$('fill').style.width=100*S[k()]/W.length+'%'}
 $('info').onclick=()=>{summary();$('page').hidden=false};$('close').onclick=()=>$('page').hidden=true;
-function jump(i){S.p=i;miss=0;save();paint(true)}
+function jump(i){if(S.mode==='h'&&Math.abs(i-S.p)>200&&!confirm('Hatimde kaldığın yer '+Q[M[i][0]][0]+' '+(M[i][1]+1)+'. ayete taşınsın mı? Sadece okumak istiyorsan Normal okuma bölümünü kullan.')){$('sure').value=shown;return}S[k()]=i;miss=0;save();paint(true)}
 $('text').onclick=e=>{if(e.target.dataset.i)jump(+e.target.dataset.i)};
 $('sure').onchange=()=>{jump(start[+$('sure').value]);scrollTo(0,0)};
 $('git').onclick=()=>{const si=+$('sure').value,a=(+$('ayet').value||1)-1;const i=M.findIndex(m=>m[0]===si&&m[1]===a);if(i<0)$('msg').textContent='Bu surede o ayet yok.';else jump(i)};
 function hear(e){const r=e.results[e.results.length-1],x=r[0].transcript.trim();$('heard').textContent=x.slice(-60);
-const t=x.split(/\s+/).map(norm).filter(Boolean);if(!t.length)return;const f=find(W,S.p,t);
-if(f>=0){miss=0;$('msg').textContent='Takip ediyorum.';if(f>=S.p){record(S.p,f+1);S.p=f+1;save();paint(true)}}
+const t=x.split(/\s+/).map(norm).filter(Boolean);if(!t.length)return;const f=find(W,S[k()],t);
+if(f>=0){miss=0;$('msg').textContent='Takip ediyorum.';if(f>=S[k()]){record(S[k()],f+1);S[k()]=f+1;save();paint(true)}}
 else if(r.isFinal&&++miss>=3)$('msg').textContent='Yerinizi bulamıyorum. Okuduğunuz kelimeye dokunun.'}
+function mode(m){if(on)stop('Durdu.');S.mode=m;miss=0;save();paint(true)}
+$('mh').onclick=()=>mode('h');$('mn').onclick=()=>mode('n');
 async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
 function stop(m){on=false;try{rec.stop()}catch(e){}if(lock)lock.release().catch(()=>{});$('go').textContent='Dinlemeyi başlat';$('msg').textContent=m}
 function begin(){if(!on)return;rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.onresult=e=>{if(on)hear(e)};
