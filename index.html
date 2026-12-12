@@ -54,7 +54,7 @@ function record(a,b,m=S.mode,d=day()){const l=slot(d)[m];for(let y=0;y<END.lengt
 if(S.log){for(const d in S.log)for(const r of S.log[d].r)record(r[0],r[1],'h',d);delete S.log;delete S.n}
 const num=x=>x.toLocaleString('tr');
 function list(ids){const by={};for(const y of [...ids].sort((a,b)=>a-b))(by[AY[y][0]]||(by[AY[y][0]]=[])).push(AY[y][1]+1);
-const rows=Object.keys(by).map(s=>{const v=by[s],r=[];for(let i=0;i<v.length;i++){let j=i;while(v[j+1]===v[j]+1)j++;r.push(j>i?v[i]+'–'+v[j]:v[i]);i=j}return '<tr><td>'+Q[s][0]+'</td><td>'+v.length+' ayet ('+r.join(', ')+')</td></tr>'});
+const rows=Object.keys(by).map(s=>{const v=by[s],r=[];for(let i=0;i<v.length;i++){let j=i;while(v[j+1]===v[j]+1)j++;r.push(j>i?v[i]+'–'+v[j]:v[i]);i=j}return '<tr><td>'+Q[s][0]+'</td><td>'+(v.length===Q[s][1].length?'Sure okundu':v.length+' ayet ('+r.join(', ')+')')+'</td></tr>'});
 return '<p>'+rows.length+' sureden '+num(ids.length)+' ayet okundu.</p><table>'+rows.join('')+'</table>'}
 function summary(){const p=S.p,T=W.length,c=Math.min(p,T-1),total=AY.length,done=END.filter(e=>e<p).length,pc=(100*p/T).toFixed(2).replace('.',',');
 const days=Object.keys(S.act).filter(d=>S.act[d].h.length||S.act[d].n.length).sort().reverse(),hd=days.filter(d=>S.act[d].h.length),avg=hd.length?Math.round(hd.reduce((n,d)=>n+S.act[d].h.length,0)/hd.length):0;
