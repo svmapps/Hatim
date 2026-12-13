@@ -51,6 +51,7 @@ const upto=(L,y)=>{let n=0;while(n<L.length&&L[n]<=y+1)n++;return n},pageOf=y=>u
 END.forEach((e,y)=>{while(WA.length<=e)WA.push(y)});
 const YW=END.map((e,y)=>e-(y?END[y-1]:-1)),YP=END.map((e,y)=>pageOf(y));
 YP.forEach((g,y)=>PW[g]=(PW[g]||0)+YW[y]);
+const pageNo=y=>Math.max(pageOf(y)-1,1); // Turkiye basimi numaralama
 const dur=s=>s<60?'1 dakikadan az':(s>=3600?Math.floor(s/3600)+' saat ':'')+Math.floor(s%3600/60)+' dakika';
 const clock=s=>(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 let timer,sec=0;
@@ -67,11 +68,13 @@ const num=x=>x.toLocaleString('tr');
 function list(ids){const by={};for(const y of [...ids].sort((a,b)=>a-b))(by[AY[y][0]]||(by[AY[y][0]]=[])).push(AY[y][1]+1);
 const rows=Object.keys(by).map(s=>{const v=by[s],r=[];for(let i=0;i<v.length;i++){let j=i;while(v[j+1]===v[j]+1)j++;r.push(j>i?v[i]+'–'+v[j]:v[i]);i=j}return '<tr><td>'+Q[s][0]+'</td><td>'+(v.length===Q[s][1].length?'Sure okundu':v.length+' ayet ('+r.join(', ')+')')+'</td></tr>'});
 return '<p>'+rows.length+' sureden '+num(ids.length)+' ayet okundu.</p><table>'+rows.join('')+'</table>'}
+const AYLAR=['Muharrem','Safer','Rebiülevvel','Rebiülahir','Cemaziyelevvel','Cemaziyelahir','Recep','Şaban','Ramazan','Şevval','Zilkade','Zilhicce'];
+function hicri(d){const o={};for(const p of new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d))o[p.type]=parseInt(p.value,10);return o.day+' '+AYLAR[o.month-1]+' '+(o.year||o.relatedYear)}
 function summary(){const p=S.p,T=W.length,c=Math.min(p,T-1),total=AY.length,done=END.filter(e=>e<p).length,pc=(100*p/T).toFixed(2).replace('.',',');
 const days=Object.keys(S.act).filter(d=>{const g=S.act[d];return g.h.length||g.n.length||g.hs||g.ns}).sort().reverse(),hd=days.filter(d=>S.act[d].h.length),avg=hd.length?Math.round(hd.reduce((n,d)=>n+S.act[d].h.length,0)/hd.length):0;
-let x='<h2>Hatim</h2><b>%'+pc+'</b><div class="bar"><i style="width:'+100*p/T+'%"></i></div><p>'+(p>=T?'Hatim tamamlandı.':'Kaldığın yer: '+Q[M[c][0]][0]+' '+(M[c][1]+1)+'. ayet')+'</p><p>Okunan: '+(p>=T?114:M[c][0])+' sure, '+num(done)+' ayet, '+(p>=T?604:pageOf(WA[c])-1)+' sayfa<br>Kalan: '+(p>=T?0:114-M[c][0])+' sure, '+num(total-done)+' ayet, '+(p>=T?0:605-pageOf(WA[c]))+' sayfa</p>';
+let x='<h2>Hatim</h2><b>%'+pc+'</b><div class="bar"><i style="width:'+100*p/T+'%"></i></div><p>'+(p>=T?'Hatim tamamlandı.':'Kaldığın yer: '+Q[M[c][0]][0]+' '+(M[c][1]+1)+'. ayet · Sayfa '+pageNo(WA[c])+' · Cüz '+upto(JZ,WA[c]))+'</p><p>Okunan: '+(p>=T?114:M[c][0])+' sure, '+num(done)+' ayet, '+(p>=T?603:pageNo(WA[c])-1)+' sayfa<br>Kalan: '+(p>=T?0:114-M[c][0])+' sure, '+num(total-done)+' ayet, '+(p>=T?0:604-pageNo(WA[c]))+' sayfa</p>';
 if(avg&&p<T){const n=Math.ceil((total-done)/avg),d=new Date();d.setDate(d.getDate()+n);const o={day:'numeric',month:'long',year:'numeric'};
-x+='<p>Bu hızla hatim yaklaşık '+num(n)+' günde biter.<br>Miladi: '+d.toLocaleDateString('tr-TR',o)+'<br>Hicri: '+new Intl.DateTimeFormat('tr-TR-u-ca-islamic-umalqura',o).format(d).replace(/^Hicri |Hicri$/,'').trim()+'</p>'}
+x+='<p>Bu hızla hatim yaklaşık '+num(n)+' günde biter.<br>Miladi: '+d.toLocaleDateString('tr-TR',o)+'<br>Hicri: '+hicri(d)+'</p>'}
 x+='<h2>Kuran aktivitesi</h2>';if(!days.length)x+='<p>Henüz kayıt yok. Dinleme açıkken okudukça burada görünür.</p>';
 for(const d of days){x+='<h3>'+d.split('-').reverse().join('.')+'</h3>';for(const [m,t] of [['h','Hatim'],['n','Normal okuma']]){const g=S.act[d],ids=g[m],s=g[m+'s']||0;if(!ids.length&&!s)continue;const pages=ids.reduce((n,y)=>n+YW[y]/PW[YP[y]],0);x+='<h4>'+t+'</h4><p>'+(s?'Süre: '+dur(s)+' · ':'')+'Okunan: '+pages.toLocaleString('tr',{maximumFractionDigits:1})+' sayfa</p>'+(ids.length?list(ids):'')}}
 $('sum').innerHTML=x+'<button id="zero">Hatmi baştan başlat</button>';
@@ -83,7 +86,7 @@ function paint(scroll){const c=Math.min(S[k()],W.length-1),si=M[c][0];if(si!==sh
 for(const i in spans)spans[i].className='w'+(+i<S[k()]?' r':+i===S[k()]?' c':'');
 if(scroll&&spans[c])spans[c].scrollIntoView({block:'center'});
 const hm=S.mode==='h';$('mh').className=hm?'on':'';$('mn').className=hm?'':'on';document.querySelector('.bar').hidden=!hm;
-$('stat').textContent=Q[si][0]+' '+(M[c][1]+1)+'. ayet'+(hm?' · Hatim %'+(100*S.p/W.length).toFixed(2).replace('.',','):'')+' · Sayfa '+pageOf(WA[c])+' · Cüz '+upto(JZ,WA[c]);$('fill').style.width=100*S[k()]/W.length+'%'}
+$('stat').textContent=Q[si][0]+' '+(M[c][1]+1)+'. ayet'+(hm?' · Hatim %'+(100*S.p/W.length).toFixed(2).replace('.',','):'')+' · Sayfa '+pageNo(WA[c])+' · Cüz '+upto(JZ,WA[c]);$('fill').style.width=100*S[k()]/W.length+'%'}
 $('info').onclick=()=>{summary();$('page').hidden=false};$('close').onclick=()=>$('page').hidden=true;
 function jump(i,ok){if(!ok&&S.mode==='h'&&Math.abs(i-S.p)>200&&!confirm('Hatimde kaldığın yer '+Q[M[i][0]][0]+' '+(M[i][1]+1)+'. ayete taşınsın mı? Sadece okumak istiyorsan Normal okuma bölümünü kullan.')){$('sure').value=shown;return}S[k()]=i;miss=0;save();paint(true)}
 $('text').onclick=e=>{const i=e.target.dataset.i;if(i&&confirm(Q[M[i][0]][0]+' '+(M[i][1]+1)+'. ayette dokunduğun kelimeye geçilsin mi?'))jump(+i,true)};
