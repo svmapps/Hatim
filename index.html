@@ -75,8 +75,8 @@ if(scroll&&spans[c])spans[c].scrollIntoView({block:'center'});
 const hm=S.mode==='h';$('mh').className=hm?'on':'';$('mn').className=hm?'':'on';document.querySelector('.bar').hidden=!hm;
 $('stat').textContent=Q[si][0]+' '+(M[c][1]+1)+'. ayet'+(hm?' · Hatim %'+(100*S.p/W.length).toFixed(2).replace('.',','):'');$('fill').style.width=100*S[k()]/W.length+'%'}
 $('info').onclick=()=>{summary();$('page').hidden=false};$('close').onclick=()=>$('page').hidden=true;
-function jump(i){if(S.mode==='h'&&Math.abs(i-S.p)>200&&!confirm('Hatimde kaldığın yer '+Q[M[i][0]][0]+' '+(M[i][1]+1)+'. ayete taşınsın mı? Sadece okumak istiyorsan Normal okuma bölümünü kullan.')){$('sure').value=shown;return}S[k()]=i;miss=0;save();paint(true)}
-$('text').onclick=e=>{if(e.target.dataset.i)jump(+e.target.dataset.i)};
+function jump(i,ok){if(!ok&&S.mode==='h'&&Math.abs(i-S.p)>200&&!confirm('Hatimde kaldığın yer '+Q[M[i][0]][0]+' '+(M[i][1]+1)+'. ayete taşınsın mı? Sadece okumak istiyorsan Normal okuma bölümünü kullan.')){$('sure').value=shown;return}S[k()]=i;miss=0;save();paint(true)}
+$('text').onclick=e=>{const i=e.target.dataset.i;if(i&&confirm(Q[M[i][0]][0]+' '+(M[i][1]+1)+'. ayette dokunduğun kelimeye geçilsin mi?'))jump(+i,true)};
 $('sure').onchange=()=>{jump(start[+$('sure').value]);scrollTo(0,0)};
 $('git').onclick=()=>{const si=+$('sure').value,a=(+$('ayet').value||1)-1;const i=M.findIndex(m=>m[0]===si&&m[1]===a);if(i<0)$('msg').textContent='Bu surede o ayet yok.';else jump(i)};
 function hear(e){const r=e.results[e.results.length-1],x=r[0].transcript.trim();$('heard').textContent=x.slice(-60);
