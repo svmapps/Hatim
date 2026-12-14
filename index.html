@@ -17,7 +17,7 @@ input{width:72px}#stat{font-size:13px;color:var(--dim);margin-top:6px}
 #heard{direction:rtl;height:26px;overflow:hidden;white-space:nowrap;color:var(--dim)}#msg{font-size:14px;margin:4px 0 8px}
 .bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mark)}
 #page{position:fixed;inset:0;overflow:auto;background:var(--bg);z-index:3;padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}#page div{max-width:640px;margin:auto}#page b{font-size:42px;display:block}#page td{padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}#page table{width:100%;border-collapse:collapse}
-.tabs{margin-bottom:8px}.tabs button{flex:1}.tabs .on{background:var(--on);color:var(--bg)}#text{padding-top:200px;padding-bottom:250px}#time{font-variant-numeric:tabular-nums;font-weight:600}[hidden]{display:none!important}
+.tabs{margin-bottom:8px}.tabs button{flex:1}.tabs .on{background:var(--on);color:var(--bg)}#text{padding-top:200px;padding-bottom:250px}#time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim)}[hidden]{display:none!important}
 </style></head><body>
 <header><div class="row tabs"><button id="mh">Hatim</button><button id="mn">Normal okuma</button></div><div class="row"><select id="sure" aria-label="Sure"></select><input id="ayet" type="number" min="1" placeholder="Ayet" aria-label="Ayet"><button id="git">Git</button><button id="info">Bilgi</button></div><div class="bar"><i id="fill"></i></div><div id="stat"></div></header>
 <main id="text"></main>
@@ -56,16 +56,17 @@ const YW=END.map((e,y)=>e-(y?END[y-1]:-1)),YP=END.map((e,y)=>pageNo(y));
 YP.forEach((g,y)=>PW[g]=(PW[g]||0)+YW[y]);
 const dur=s=>s<60?'1 dakikadan az':(s>=3600?Math.floor(s/3600)+' saat ':'')+Math.floor(s%3600/60)+' dakika';
 const clock=s=>(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-let timer,sec=0;
-function tick(){if(document.hidden)return;sec++;const g=slot(day()),f=S.mode+'s';g[f]=(g[f]||0)+1;$('time').textContent='Süre '+clock(sec);if(sec%5===0)save()}
+let timer,sec=0;const ses=new Set();
+function live(){const n=[...ses].reduce((t,y)=>t+YW[y]/PW[YP[y]],0);$('time').textContent='Süre '+clock(sec)+' · Okunan '+n.toLocaleString('tr',{maximumFractionDigits:1})+' sayfa'}
+function tick(){if(document.hidden)return;sec++;const g=slot(day()),f=S.mode+'s';g[f]=(g[f]||0)+1;live();if(sec%5===0)save()}
 let shown=-1,spans={},on=false,rec,lock,miss=0;
 Q.forEach((s,i)=>$('sure').add(new Option((i+1)+'. '+s[0],i)));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('msg').textContent='Kayıt yapılamadı, tarayıcı izin vermiyor.'}}
 const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 S.act=S.act||{};
 const slot=d=>S.act[d]||(S.act[d]={h:[],n:[]});
-function record(a,b,m=S.mode,d=day()){const l=slot(d)[m];for(let y=0;y<END.length;y++)if(END[y]>=a&&END[y]<b&&!l.includes(y))l.push(y)}
-if(S.log){for(const d in S.log)for(const r of S.log[d].r)record(r[0],r[1],'h',d);delete S.log;delete S.n}
+function record(a,b,m=S.mode,d=day()){const l=slot(d)[m];for(let y=0;y<END.length;y++)if(END[y]>=a&&END[y]<b){ses.add(y);if(!l.includes(y))l.push(y)}}
+if(S.log){for(const d in S.log)for(const r of S.log[d].r)record(r[0],r[1],'h',d);delete S.log;delete S.n;ses.clear()}
 const num=x=>x.toLocaleString('tr');
 function list(ids){const by={};for(const y of [...ids].sort((a,b)=>a-b))(by[AY[y][0]]||(by[AY[y][0]]=[])).push(AY[y][1]+1);
 const rows=Object.keys(by).map(s=>{const v=by[s],r=[];for(let i=0;i<v.length;i++){let j=i;while(v[j+1]===v[j]+1)j++;r.push(j>i?v[i]+'–'+v[j]:v[i]);i=j}return '<tr><td>'+Q[s][0]+'</td><td>'+(v.length===Q[s][1].length?'Sure okundu':v.length+' ayet ('+r.join(', ')+')')+'</td></tr>'});
@@ -96,7 +97,7 @@ $('sure').onchange=()=>{jump(start[+$('sure').value]);scrollTo(0,0)};
 $('git').onclick=()=>{const si=+$('sure').value,a=(+$('ayet').value||1)-1;const i=M.findIndex(m=>m[0]===si&&m[1]===a);if(i<0)$('msg').textContent='Bu surede o ayet yok.';else jump(i)};
 function hear(e){const r=e.results[e.results.length-1],x=r[0].transcript.trim();$('heard').textContent=x.slice(-60);
 const t=x.split(/\s+/).map(norm).filter(Boolean);if(!t.length)return;const f=find(W,S[k()],t);
-if(f>=0){miss=0;$('msg').textContent='Takip ediyorum.';if(f>=S[k()]){record(S[k()],f+1);S[k()]=f+1;save();paint(true)}}
+if(f>=0){miss=0;$('msg').textContent='Takip ediyorum.';if(f>=S[k()]){record(S[k()],f+1);live();S[k()]=f+1;save();paint(true)}}
 else if(r.isFinal&&++miss>=3)$('msg').textContent='Yerinizi bulamıyorum. Okuduğunuz kelimeye dokunun.'}
 function mode(m){if(on)stop('Durdu.');S.mode=m;miss=0;save();paint(true)}
 $('mh').onclick=()=>mode('h');$('mn').onclick=()=>mode('n');
@@ -104,9 +105,9 @@ async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch
 function stop(m){on=false;clearInterval(timer);save();try{rec.stop()}catch(e){}if(lock)lock.release().catch(()=>{});$('go').textContent='Dinlemeyi başlat';$('msg').textContent=m}
 function begin(){if(!on)return;rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.onresult=e=>{if(on)hear(e)};
 rec.onerror=e=>{if(['not-allowed','service-not-allowed'].includes(e.error))stop('Mikrofon izni yok. Tarayıcı ayarlarından izin verin.');else if(e.error==='language-not-supported')stop('Bu tarayıcı Arapça dinleyemiyor.');else if(e.error==='network')$('msg').textContent='İnternet bağlantısını kontrol edin.'};
-rec.onend=()=>{if(on)setTimeout(begin,300)};try{rec.start()}catch(e){}}
+rec.onend=()=>{if(on)setTimeout(begin,50)};try{rec.start()}catch(e){}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-$('go').onclick=()=>{if(on)return stop('Durdu. Yeriniz kaydedildi.');if(!SR)return $('msg').textContent='Bu tarayıcı ses tanımayı desteklemiyor. Chrome ile deneyin.';on=true;sec=0;clearInterval(timer);timer=setInterval(tick,1000);$('time').textContent='Süre 00:00';$('go').textContent='Durdur';$('msg').textContent='Dinliyorum…';awake();begin()};
+$('go').onclick=()=>{if(on)return stop('Durdu. Yeriniz kaydedildi.');if(!SR)return $('msg').textContent='Bu tarayıcı ses tanımayı desteklemiyor. Chrome ile deneyin.';on=true;sec=0;ses.clear();clearInterval(timer);timer=setInterval(tick,1000);live();$('go').textContent='Durdur';$('msg').textContent='Dinliyorum…';awake();begin()};
 document.addEventListener('visibilitychange',()=>{if(on&&!document.hidden)awake()});
 paint(true);
 </script></body></html>
